@@ -3,6 +3,8 @@
 ## Unreleased — Site health and spam protection
 
 ### Added
+- **Migration history in Supabase**: every database change the store has applied is now also listed in
+  Supabase's own history (Database → Migrations), so Supabase and project checks can see it.
 - **Per-account sign-in lock**: after 5 wrong passwords for one email (staff or customer) within 15 minutes,
   that account can't sign in from anywhere until the time passes or the password is reset. This is on top of
   the existing limit per network address.

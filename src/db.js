@@ -348,6 +348,11 @@ const ready = (async () => {
     await t.exec(SCHEMA);
     await require('./migrations').migrate(t);
   });
+  try {
+    await driver.transaction((t) => require('./migrations').recordInSupabaseHistory(t));
+  } catch (err) {
+    console.error('[migrations] could not update Supabase migration history:', err.message);
+  }
 })();
 
 // Queries are written with ? placeholders; Postgres wants $1, $2... (quoted strings are left alone).

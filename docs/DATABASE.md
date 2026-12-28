@@ -6,10 +6,12 @@ transaction, and recorded in `schema_migrations`. Migrations are additive; nothi
 dropped, renamed or rewritten without explicit approval.
 
 ## Where migrations are recorded
-The store applies its own migrations (above) and records each one in the `public.schema_migrations`
-table. It does not use the Supabase CLI, so Supabase's own history table
-(`supabase_migrations.schema_migrations`) stays empty. Tools that only look there will report "no
-recorded migrations" even though every schema change is a numbered, recorded migration.
+The store applies its own migrations (above) and records each one in `public.schema_migrations`. After
+that, on every start, it also lists each applied migration in Supabase's own history table
+(`supabase_migrations.schema_migrations`, shown in Supabase → Database → Migrations) as version
+`0001`…, name `roles_permissions_audit`…, plus `0000 base_schema` for the tables in `src/db.js`. Only
+migrations that really ran are listed. If you ever start using the Supabase CLI for schema changes, keep
+these versions in mind: the store, not the CLI, owns them.
 
 ## Backups
 The database is the only copy of orders, customers and clinic records. Supabase's free plan keeps no

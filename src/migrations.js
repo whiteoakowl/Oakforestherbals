@@ -1821,4 +1821,19 @@ async function migrate(t) {
   await t.exec(RLS_LOCKDOWN);
 }
 
-module.exports = { MIGRATIONS, migrate };
+// Supabase (its dashboard, CLI and tools that check a project) reads migration history from
+// supabase_migrations.schema_migrations. The store applies its migrations itself, above, so each one
+// it has really applied is also listed there, under its own number and name. Runs after migrate(),
+// in its own transaction, and never stops the site from starting if it can't write the list.
+async function recordInSupabaseHistory(t) {
+  const applied = (await t.query('SELECT id FROM schema_migrations ORDER BY id', [])).rows.map((r) => r.id);
+  await t.exec(`CREATE SCHEMA IF NOT EXISTS supabase_migrations;
+    CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (version TEXT PRIMARY KEY, statements TEXT[], name TEXT)`);
+  // 0000 is the base schema in src/db.js, applied (IF NOT EXISTS) on every start before the others.
+  const rows = [['0000', 'base_schema'], ...applied.map((id) => [id.slice(0, 4), id.slice(5)])];
+  for (const [version, name] of rows) {
+    await t.query('INSERT INTO supabase_migrations.schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING', [version, name]);
+  }
+}
+
+module.exports = { MIGRATIONS, migrate, recordInSupabaseHistory };

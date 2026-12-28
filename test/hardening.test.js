@@ -104,3 +104,10 @@ test('the contact form is rate limited per address', async () => {
   for (let i = 0; i < 12; i++) last = await c.post('/contact', { email: `r${i}@person.test`, message: 'hello' }, '/pages/contact');
   assert.equal(last.status, 429);
 });
+
+test('every applied migration is also listed in Supabase\'s migration history', async () => {
+  const applied = (await all('SELECT id FROM schema_migrations ORDER BY id')).map((r) => r.id);
+  const listed = await all('SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version');
+  assert.deepEqual(listed.map((r) => `${r.version}_${r.name}`), ['0000_base_schema', ...applied]);
+  assert.ok(applied.includes('0023_checkout_idempotency'));
+});
