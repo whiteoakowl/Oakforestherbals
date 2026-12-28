@@ -28,6 +28,21 @@ An index on every column that links to another table (105 columns in 71 tables).
 primary keys but not the columns pointing at them, so without these, filtered lists and deletes scan
 whole tables as they grow. `test/hardening.test.js` fails if a new link is added without an index.
 
+## 0021_staff_deactivation
+`staff.deactivated_at`. A deactivated person can't sign in, reset a password or be booked; their sessions are
+ended. Their rows stay, so everything linked to them keeps its history.
+
+## 0022_more_foreign_keys
+Database-enforced links (added `NOT VALID`: new and changed rows are checked, older rows untouched) for
+`appointments.invoice_id`, `care_plan_items.lesson_id`, `download_links.order_item_id`,
+`form_assignments.submission_id`, `gift_cards.order_item_id`, `inventory_transactions.production_batch_id`,
+`material_lots.production_batch_id` and `materials.formula_id`. Left without a key on purpose: audit log
+columns, order line product/variant ids (orders outlive products), `clinical_notes.template_id` (signed notes
+can't change), encryption key ids, Stripe/Twilio ids, `appointments.series_id` and the `created_by` name columns.
+
+## 0023_checkout_idempotency
+`orders.checkout_key` (unique when set): the one-time key from the payment form, so one form makes one order.
+
 ## 0001_roles_permissions_audit
 | Table | Purpose |
 |---|---|

@@ -1,0 +1,27 @@
+<%- include('_top') %>
+<div class="card form-stack">
+  <h2>This copy of the site</h2>
+  <% if (st.missingRequired.length) { %><p class="banner banner-critical">Missing in your hosting settings: <strong><%= st.missingRequired.join(', ') %></strong>. Add them in Netlify → Site configuration → Environment variables, then redeploy.</p><% } else { %><p class="banner banner-success">Every required hosting setting is filled in.</p><% } %>
+  <dl class="detail-list">
+    <dt>Database</dt><dd><%= st.database.kind %><% if (st.database.project) { %> · project <code><%= st.database.project %></code><% } %></dd>
+    <dt>Images</dt><dd><%= st.imagesInSupabase ? 'Supabase Storage' : 'This server’s disk (not kept on Netlify)' %></dd>
+    <dt>Database changes applied</dt><dd><%= st.migrations.n %><% if (st.migrations.latest) { %> · latest <code><%= st.migrations.latest %></code><% } %></dd>
+    <% if (st.context) { %><dt>Netlify deploy type</dt><dd><%= st.context %></dd><% } %>
+    <% if (st.siteUrl) { %><dt>Site address</dt><dd><%= st.siteUrl %></dd><% } %>
+  </dl>
+  <p class="muted small">Test copies of the site (Netlify deploy previews and branch deploys) should show a <strong>different</strong> database project here than your live site, so testing never touches real orders or clients.</p>
+</div>
+<div class="card">
+  <h2>Hosting settings</h2>
+  <p class="muted small">Only whether each one is set is shown, never its value.</p>
+  <table class="table">
+    <thead><tr><th>Setting</th><th>Used for</th><th>Status</th></tr></thead>
+    <tbody>
+    <% for (const [name, purpose, ok, required] of st.variables) { %>
+      <tr><td><code><%= name %></code></td><td class="small"><%= purpose %></td>
+        <td><% if (ok) { %><span class="badge badge-success">Set</span><% } else if (required) { %><span class="badge badge-critical">Missing</span><% } else { %><span class="badge badge-default">Not set</span><% } %></td></tr>
+    <% } %>
+    </tbody>
+  </table>
+</div>
+<%- include('_bottom') %>

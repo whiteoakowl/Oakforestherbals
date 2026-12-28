@@ -1,5 +1,6 @@
 'use strict';
 // Stripe Checkout via the REST API (no SDK). Configure keys in Settings > Payments.
+const secrets = require('./secrets');
 const settings = require('./settings');
 
 const API = 'https://api.stripe.com/v1';
@@ -15,7 +16,7 @@ function encode(obj, prefix = '', out = new URLSearchParams()) {
 }
 
 async function call(method, path, body) {
-  const key = process.env.STRIPE_SECRET_KEY || settings.load('payments').stripe_secret_key;
+  const key = process.env.STRIPE_SECRET_KEY || secrets.reveal('payments', 'stripe_secret_key');
   if (!key) throw new Error('Stripe is not configured.');
   const res = await fetch(API + path, {
     method,
@@ -105,6 +106,6 @@ async function billingPortal(customerId, returnUrl) {
   return (await call('POST', '/billing_portal/sessions', { customer: customerId, return_url: returnUrl })).url;
 }
 
-const stripeConfigured = () => Boolean(settings.load('payments').stripe_enabled && (process.env.STRIPE_SECRET_KEY || settings.load('payments').stripe_secret_key));
+const stripeConfigured = () => Boolean(settings.load('payments').stripe_enabled && (process.env.STRIPE_SECRET_KEY || secrets.isSet('payments', 'stripe_secret_key')));
 
 module.exports = { call, createCheckoutSession, retrieveSession, createInvoiceSession, stripeConfigured, createSubscriptionSession, getSubscription, updateSubscription, cancelSubscriptionNow, getCustomer, billingPortal };

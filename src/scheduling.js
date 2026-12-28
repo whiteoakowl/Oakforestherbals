@@ -48,7 +48,7 @@ const validTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ''));
 
 async function staffForType(typeId) {
   return all(`SELECT s.id, s.name, pp.display_name, pp.title, pp.photo_url, pp.bio FROM appointment_type_staff ts JOIN staff s ON s.id = ts.staff_id
-    LEFT JOIN practitioner_profiles pp ON pp.staff_id = s.id WHERE ts.type_id = ? ORDER BY s.name`, typeId);
+    LEFT JOIN practitioner_profiles pp ON pp.staff_id = s.id WHERE ts.type_id = ? AND s.deactivated_at IS NULL ORDER BY s.name`, typeId);
 }
 
 /**

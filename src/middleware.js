@@ -65,7 +65,7 @@ async function locals(req, res, next) {
   res.locals.query = req.query;
   res.locals.cartCount = (req.session.cart || []).reduce((s, i) => s + i.quantity, 0);
   const [staff, customer, menus] = await Promise.all([
-    req.session.staffId ? get('SELECT id, email, name, role, totp_enabled_at IS NOT NULL AS two_factor, must_change_password FROM staff WHERE id = ?', req.session.staffId) : null,
+    req.session.staffId ? get('SELECT id, email, name, role, totp_enabled_at IS NOT NULL AS two_factor, must_change_password FROM staff WHERE id = ? AND deactivated_at IS NULL', req.session.staffId) : null,
     req.session.customerId ? get('SELECT * FROM customers WHERE id = ?', req.session.customerId) : null,
     catalog.menus(),
   ]);
@@ -145,6 +145,28 @@ async function hitThrottle(key, now = Date.now()) {
   return row.count;
 }
 
+// Per-account limit: after 5 wrong passwords for one email within 15 minutes, that email can't sign
+// in (even with the right password) until the window passes, from any network. Counted for every
+// email typed, whether or not an account exists, so the message reveals nothing.
+const ACCOUNT_LIMIT = 5;
+const accountKey = (scope, email) => `acct:${scope}:${String(email || '').trim().toLowerCase().slice(0, 200)}`;
+async function accountLocked(scope, email, now = Date.now()) {
+  try {
+    const row = await get('SELECT count, window_start FROM login_attempts WHERE key = ?', accountKey(scope, email));
+    return Boolean(row && row.window_start >= now - THROTTLE_WINDOW && row.count >= ACCOUNT_LIMIT);
+  } catch (err) {
+    console.error('account throttle unavailable', err.message);
+    return false;
+  }
+}
+async function accountFailed(scope, email) {
+  try { await hitThrottle(accountKey(scope, email)); } catch (err) { console.error('account throttle unavailable', err.message); }
+}
+async function accountSucceeded(scope, email) {
+  try { await run('DELETE FROM login_attempts WHERE key = ?', accountKey(scope, email)); } catch { /* best effort */ }
+}
+const ACCOUNT_LOCKED_MESSAGE = 'Too many wrong passwords for this account. Wait 15 minutes, or reset your password.';
+
 function throttle(scope) {
   return async (req, res, next) => {
     if (req.method !== 'POST') return next();
@@ -198,5 +220,6 @@ function securityHeaders(req, res, next) {
 
 module.exports = {
   csrfGuard, verifyCsrf, flash, loadSettings, locals, requireStaff, requireOwner, requirePermission, requireCustomer,
-  storefrontPassword, trackView, throttle, securityHeaders, contentSecurityPolicy, filledHoneypot,
+  storefrontPassword, trackView, throttle, securityHeaders, denied, contentSecurityPolicy, filledHoneypot,
+  accountLocked, accountFailed, accountSucceeded, ACCOUNT_LOCKED_MESSAGE,
 };

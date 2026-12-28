@@ -19,7 +19,7 @@ router.use((req, res, next) => { Object.assign(res.locals, { ymd, when: (d) => s
 const bookableTypes = () => all(`SELECT t.* FROM appointment_types t WHERE t.active = 1 AND t.online_booking = 1
   AND EXISTS (SELECT 1 FROM appointment_type_staff ts JOIN practitioner_profiles pp ON pp.staff_id = ts.staff_id WHERE ts.type_id = t.id AND pp.accepts_bookings = 1) ORDER BY t.position, t.name`);
 const bookableStaff = (typeId) => all(`SELECT s.id, COALESCE(NULLIF(pp.display_name, ''), s.name) AS name, pp.title, pp.bio, pp.photo_url, pp.qualifications, pp.areas FROM appointment_type_staff ts JOIN staff s ON s.id = ts.staff_id
-  JOIN practitioner_profiles pp ON pp.staff_id = s.id WHERE ts.type_id = ? AND pp.accepts_bookings = 1 ORDER BY s.name`, typeId);
+  JOIN practitioner_profiles pp ON pp.staff_id = s.id WHERE ts.type_id = ? AND pp.accepts_bookings = 1 AND s.deactivated_at IS NULL ORDER BY s.name`, typeId);
 
 /* ---------- Packages bought online ---------- */
 

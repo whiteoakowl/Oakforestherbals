@@ -43,6 +43,7 @@ const PERMISSIONS = [
   ['settings.manage', 'Administration', 'Store settings: payments, checkout, shipping, taxes, notifications, policies, preferences', 0],
   ['staff.manage', 'Administration', 'Manage staff accounts and roles', 0],
   ['audit.view', 'Administration', 'View the audit log', 0],
+  ['records.delete', 'Administration', 'Delete records they can edit (products, pages, patients, notes, files and the like). Without it, they can edit but not delete', 0],
 ];
 
 const STORE_ALL = ['analytics.view', 'orders.view', 'orders.manage', 'products.manage', 'customers.view', 'customers.manage',
@@ -51,13 +52,13 @@ const STORE_ALL = ['analytics.view', 'orders.view', 'orders.manage', 'products.m
 // System roles and the permissions they start with. Permissions added in later releases are
 // granted to these roles once, when they first appear; after that the owner's edits stand.
 const ROLE_DEFAULTS = {
-  staff: [...STORE_ALL, 'herbs.view', 'inventory.manage', 'formulas.view', 'production.manage'], // the pre-RBAC "staff" role: everything except settings
-  administrator: [...STORE_ALL, 'settings.manage', 'staff.manage', 'audit.view', 'herbs.view', 'herbs.manage', 'inventory.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'production.manage', 'production.approve', 'education.manage', 'scheduling.manage', 'invoices.manage', 'finance.view', 'expenses.manage', 'assistant.use', 'leads.manage'],
-  clinic_manager: ['scheduling.manage', 'invoices.manage', 'education.manage', 'herbs.view', 'herbs.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'clinic.patients.view_all', 'clinic.records.manage', 'clinic.assignments.manage', 'assistant.use', 'leads.manage'],
+  staff: [...STORE_ALL, 'herbs.view', 'inventory.manage', 'formulas.view', 'production.manage', 'records.delete'], // the pre-RBAC "staff" role: everything except settings
+  administrator: [...STORE_ALL, 'settings.manage', 'staff.manage', 'audit.view', 'herbs.view', 'herbs.manage', 'inventory.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'production.manage', 'production.approve', 'education.manage', 'scheduling.manage', 'invoices.manage', 'finance.view', 'expenses.manage', 'assistant.use', 'leads.manage', 'records.delete'],
+  clinic_manager: ['scheduling.manage', 'invoices.manage', 'education.manage', 'herbs.view', 'herbs.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'clinic.patients.view_all', 'clinic.records.manage', 'clinic.assignments.manage', 'assistant.use', 'leads.manage', 'records.delete'],
   practitioner: ['scheduling.own', 'education.manage', 'herbs.view', 'formulas.view', 'formulas.manage', 'clinic.patients.view_assigned', 'clinic.records.manage', 'assistant.use', 'leads.manage'],
-  apothecary_manager: ['costing.manage', 'herbs.view', 'herbs.manage', 'inventory.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'production.manage', 'production.approve', 'assistant.use'],
+  apothecary_manager: ['costing.manage', 'herbs.view', 'herbs.manage', 'inventory.manage', 'formulas.view', 'formulas.manage', 'formulas.approve', 'production.manage', 'production.approve', 'assistant.use', 'records.delete'],
   inventory_manager: ['products.manage', 'costing.manage', 'herbs.view', 'inventory.manage', 'formulas.view', 'production.manage'],
-  store_manager: [...STORE_ALL, 'herbs.view', 'inventory.manage', 'leads.manage'],
+  store_manager: [...STORE_ALL, 'herbs.view', 'inventory.manage', 'leads.manage', 'records.delete'],
   customer_service: ['orders.view', 'orders.manage', 'customers.view', 'customers.manage', 'pos.use', 'scheduling.manage', 'invoices.manage', 'leads.manage'],
 };
 

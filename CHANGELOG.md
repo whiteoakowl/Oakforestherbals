@@ -3,6 +3,23 @@
 ## Unreleased — Site health and spam protection
 
 ### Added
+- **Per-account sign-in lock**: after 5 wrong passwords for one email (staff or customer) within 15 minutes,
+  that account can't sign in from anywhere until the time passes or the password is reset. This is on top of
+  the existing limit per network address.
+- **Deactivate staff** (Settings → Users): signs them out at once and blocks sign-in, password resets and
+  bookings, while keeping their account and history. Reactivate any time. Delete is still there, with a warning.
+- **Delete permission** (`records.delete`): deleting products, pages, patients, notes, files and the like now
+  needs it on top of the area's edit permission. Given by default to Staff, Administrator, Store manager,
+  Clinic manager and Apothecary manager; not to Practitioner, Inventory manager, Customer service or custom
+  roles. Your own saved searches and time off can always be deleted.
+- **Encrypted service keys**: a Stripe secret key, Stripe webhook secret or email password typed into Settings
+  is stored encrypted with `CLINIC_ENCRYPTION_KEY` (existing ones are encrypted at the next start) and is no
+  longer shown back in the page. Hosting settings still take priority.
+- **More database links** (migration `0022_more_foreign_keys`) for 8 columns that were only checked by the app.
+- **One order per checkout**: the payment form carries a one-time key (migration `0023_checkout_idempotency`),
+  so a double click or resent request can't place the same order twice.
+- **System status** (Settings → System status): which hosting settings are filled in (names only), which
+  database project this copy of the site uses, and how many database changes are applied.
 - **Database indexes** on every column that links to another table (migration `0020_foreign_key_indexes`),
   so lists and deletes stay fast as records grow. A test now fails if a new link has no index.
 - **Content-Security-Policy** on every page. The browser runs only scripts the site served with that page's

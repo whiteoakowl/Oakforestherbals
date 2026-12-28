@@ -38,7 +38,10 @@ if (!storage.useSupabase) {
 // Tables and default menus exist before the first request is handled.
 let baseReady;
 app.use(async (req, res, next) => {
-  baseReady = baseReady || Promise.all([ensureBase(), require('./permissions').sync()]).then(() => require('./seed').bootstrapAdmin());
+  baseReady = baseReady || Promise.all([ensureBase(), require('./permissions').sync()])
+    .then(() => require('./seed').bootstrapAdmin())
+    .then(() => require('./settings').refresh())
+    .then(() => require('./secrets').sealStored().catch((err) => console.error('[secrets] sealing failed', err.message)));
   await baseReady;
   next();
 });

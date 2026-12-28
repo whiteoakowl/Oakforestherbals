@@ -1702,6 +1702,50 @@ CREATE INDEX IF NOT EXISTS idx_subscription_invoices_subscription_id ON subscrip
 CREATE INDEX IF NOT EXISTS idx_subscriptions_variant_id ON subscriptions (variant_id);
 `,
   },
+  {
+    id: '0021_staff_deactivation',
+    sql: `
+-- A person who leaves is deactivated rather than deleted: they lose access at once, and everything
+-- linked to their account (notes, orders, audit history) keeps saying who did it.
+ALTER TABLE staff ADD COLUMN IF NOT EXISTS deactivated_at TIMESTAMPTZ;
+`,
+  },
+  {
+    id: '0022_more_foreign_keys',
+    sql: `
+-- Links between tables that were only enforced by the app are now enforced by the database too.
+-- NOT VALID: new and changed rows are checked; rows saved earlier are left exactly as they are.
+-- Deliberately without a key: audit_logs (must outlive what it describes), order_items.product_id and
+-- variant_id (an order keeps its lines after a product is deleted), clinical_notes.template_id
+-- (signed notes can't change), patient_documents.key_id (an encryption key id), Stripe/Twilio ids,
+-- appointments.series_id and *.created_by (a name, not an id).
+ALTER TABLE appointments ADD CONSTRAINT appointments_invoice_id_fkey FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_appointments_invoice_id ON appointments (invoice_id);
+ALTER TABLE care_plan_items ADD CONSTRAINT care_plan_items_lesson_id_fkey FOREIGN KEY (lesson_id) REFERENCES lessons(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_care_plan_items_lesson_id ON care_plan_items (lesson_id);
+ALTER TABLE download_links ADD CONSTRAINT download_links_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE CASCADE NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_download_links_order_item_id ON download_links (order_item_id);
+ALTER TABLE form_assignments ADD CONSTRAINT form_assignments_submission_id_fkey FOREIGN KEY (submission_id) REFERENCES form_submissions(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_form_assignments_submission_id ON form_assignments (submission_id);
+ALTER TABLE gift_cards ADD CONSTRAINT gift_cards_order_item_id_fkey FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_gift_cards_order_item_id ON gift_cards (order_item_id);
+ALTER TABLE inventory_transactions ADD CONSTRAINT inventory_transactions_production_batch_id_fkey FOREIGN KEY (production_batch_id) REFERENCES production_batches(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_inventory_transactions_production_batch_id ON inventory_transactions (production_batch_id);
+ALTER TABLE material_lots ADD CONSTRAINT material_lots_production_batch_id_fkey FOREIGN KEY (production_batch_id) REFERENCES production_batches(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_material_lots_production_batch_id ON material_lots (production_batch_id);
+ALTER TABLE materials ADD CONSTRAINT materials_formula_id_fkey FOREIGN KEY (formula_id) REFERENCES formulas(id) ON DELETE SET NULL NOT VALID;
+CREATE INDEX IF NOT EXISTS idx_materials_formula_id ON materials (formula_id);
+`,
+  },
+  {
+    id: '0023_checkout_idempotency',
+    sql: `
+-- Each checkout payment form carries a one-time key. The same key can create only one order, so a
+-- double click or a resent request can't place the order twice.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_key TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS orders_checkout_key ON orders (checkout_key) WHERE checkout_key IS NOT NULL;
+`,
+  },
 ];
 
 // Supabase publishes the public schema through its Data API (PostgREST) to anyone holding the

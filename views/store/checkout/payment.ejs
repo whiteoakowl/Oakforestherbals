@@ -13,6 +13,7 @@
 <% if (giftCardError) { %><p class="error small"><%= giftCardError %></p><% } %>
 <form action="/checkout/payment" method="post" class="stack-form checkout-form" data-payment-form>
   <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="checkout_key" value="<%= typeof checkoutKey !== 'undefined' ? checkoutKey : '' %>">
   <h2>Payment</h2>
   <p class="muted small">All transactions are secure and encrypted.</p>
   <% if (amountDue === 0) { %>

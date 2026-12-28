@@ -6,7 +6,9 @@ const { get, all, run, insert } = require('../db');
 const settings = require('../settings');
 const mailer = require('../mailer');
 const orders = require('../orders');
-const { flash, requireCustomer, throttle, filledHoneypot } = require('../middleware');
+const {
+  flash, requireCustomer, throttle, filledHoneypot, accountLocked, accountFailed, accountSucceeded, ACCOUNT_LOCKED_MESSAGE,
+} = require('../middleware');
 const { token, toInt } = require('../utils');
 const { COUNTRIES } = require('../countries');
 
@@ -35,11 +37,17 @@ router.get('/login', async (req, res) => {
 
 router.post('/login', throttle('customer'), async (req, res) => {
   const email = String(req.body.email || '').trim();
+  if (await accountLocked('customer', email)) {
+    flash(req, 'error', ACCOUNT_LOCKED_MESSAGE);
+    return res.redirect(`/account/login?next=${encodeURIComponent(safeNext(req.body.next))}`);
+  }
   const customer = await get('SELECT * FROM customers WHERE email = ?', email);
   if (!customer || !customer.password_hash || !bcrypt.compareSync(String(req.body.password || ''), customer.password_hash)) {
+    await accountFailed('customer', email);
     flash(req, 'error', 'Incorrect email or password.');
     return res.redirect(`/account/login?next=${encodeURIComponent(safeNext(req.body.next))}`);
   }
+  await accountSucceeded('customer', email);
   signIn(req, customer.id, () => res.redirect(safeNext(req.body.next)));
 });
 
@@ -119,6 +127,8 @@ router.post('/reset/:token', async (req, res) => {
     return res.redirect(`/account/reset/${req.params.token}`);
   }
   await run('UPDATE customers SET password_hash = ? WHERE id = ?', bcrypt.hashSync(password, 10), reset.customer_id);
+  // A new password lifts the wrong-password lock on the account.
+  await accountSucceeded('customer', (await get('SELECT email FROM customers WHERE id = ?', reset.customer_id)).email);
   await run('DELETE FROM password_resets WHERE customer_id = ?', reset.customer_id);
   signIn(req, reset.customer_id, () => res.redirect('/account'));
 });

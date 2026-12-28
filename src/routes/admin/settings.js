@@ -1,4 +1,5 @@
 'use strict';
+const secrets = require('../../secrets');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const { get, all, run, insert } = require('../../db');
@@ -23,6 +24,7 @@ const SECTIONS = [
   ['policies', 'Policies', 'Refund, privacy, terms and shipping policies', 'settings.manage'],
   ['preferences', 'Preferences', 'SEO, tracking code and store password', 'settings.manage'],
   ['security', 'Security', 'Two-step sign-in and the encryption key', 'settings.manage'],
+  ['system', 'System status', 'Which hosting settings are filled in, and which database this site uses', 'settings.manage'],
   ['staff', 'Users', 'Staff accounts and their roles', 'staff.manage'],
   ['roles', 'Roles and permissions', 'What each role can see and do', 'staff.manage'],
   ['audit', 'Audit log', 'Sign-ins, permission changes and other security events', 'audit.view'],
@@ -68,12 +70,28 @@ function simpleSection(section, group, exclude = []) {
     res.render(`admin/settings/${section}`, { title: SECTIONS.find(([k]) => k === section)[1], s: settings.load(group), ...extra });
   });
   router.post(`/${section}`, async (req, res) => {
-    await settings.save(group, patchFrom(group, req.body, { exclude }));
+    // Secret fields are write-only and stored encrypted: blank keeps the saved value.
+    const secretFields = secrets.SECRET_FIELDS[group] || [];
+    const patch = patchFrom(group, req.body, { exclude: [...exclude, ...secretFields] });
+    try {
+      for (const f of secretFields) {
+        const v = String(req.body[f] || '').trim();
+        if (v) patch[f] = secrets.sealForStorage(v);
+      }
+    } catch (err) {
+      flash(req, 'error', err.message);
+      return res.redirect(`/admin/settings/${section}`);
+    }
+    await settings.save(group, patch);
     await audit.record(req, 'settings.updated', { entityType: 'settings', entityId: section });
     flash(req, 'success', 'Settings saved.');
     res.redirect(`/admin/settings/${section}`);
   });
 }
+
+router.get('/system', async (req, res) => {
+  res.render('admin/settings/system', { title: 'System status', st: await require('../../system-status').status() });
+});
 
 // The store password lives in the store group but is edited under Preferences.
 simpleSection('general', 'store', ['password_enabled', 'password', 'password_message']);
@@ -125,13 +143,20 @@ router.post('/payments', async (req, res) => {
   }));
   const secret = String(req.body.stripe_secret_key || '').trim();
   const webhook = String(req.body.stripe_webhook_secret || '').trim();
+  let sealed;
+  try {
+    sealed = { secret: secret && secrets.sealForStorage(secret), webhook: webhook && secrets.sealForStorage(webhook) };
+  } catch (err) {
+    flash(req, 'error', err.message);
+    return res.redirect('/admin/settings/payments');
+  }
   await settings.save('payments', {
     manual,
     stripe_enabled: asBool(req.body.stripe_enabled),
     stripe_publishable_key: String(req.body.stripe_publishable_key || '').trim(),
     // Secrets are write-only in the form: blank keeps the stored value.
-    stripe_secret_key: secret || current.stripe_secret_key,
-    stripe_webhook_secret: webhook || current.stripe_webhook_secret,
+    stripe_secret_key: sealed.secret || current.stripe_secret_key,
+    stripe_webhook_secret: sealed.webhook || current.stripe_webhook_secret,
     test_mode: asBool(req.body.test_mode),
   });
   await audit.record(req, 'settings.updated', { entityType: 'settings', entityId: 'payments', details: { stripe_enabled: asBool(req.body.stripe_enabled), stripe_secret_changed: Boolean(secret), webhook_secret_changed: Boolean(webhook) } });
@@ -281,13 +306,15 @@ router.post('/staff/:id/password', async (req, res) => {
 router.get('/staff', async (req, res) => {
   res.render('admin/settings/staff', {
     title: 'Users',
-    members: await all('SELECT s.id, s.email, s.name, s.role, s.last_login_at, s.created_at, s.totp_enabled_at, r.name AS role_name FROM staff s JOIN roles r ON r.key = s.role ORDER BY s.id'),
+    members: await all('SELECT s.id, s.email, s.name, s.role, s.last_login_at, s.created_at, s.totp_enabled_at, s.deactivated_at, r.name AS role_name FROM staff s JOIN roles r ON r.key = s.role ORDER BY s.id'),
     roles: await all("SELECT key, name, description FROM roles ORDER BY key = 'owner' DESC, is_system DESC, name"),
   });
 });
 
 // Signs a staff member out everywhere. Matches the id exactly ("staffId":5 must not hit 50).
 const endStaffSessions = (id) => run('DELETE FROM sessions WHERE data LIKE ? OR data LIKE ?', `%"staffId":${id},%`, `%"staffId":${id}}%`);
+
+const activeOwners = async () => Number((await get("SELECT COUNT(*) AS n FROM staff WHERE role = 'owner' AND deactivated_at IS NULL")).n);
 
 // Only an owner can hand out (or take away) ownership.
 async function roleAllowed(res, roleKey) {
@@ -322,7 +349,7 @@ router.post('/staff/:id/role', async (req, res) => {
   const id = toInt(req.params.id);
   const role = String(req.body.role || '');
   const target = await get('SELECT * FROM staff WHERE id = ?', id);
-  const owners = (await get("SELECT COUNT(*) AS n FROM staff WHERE role = 'owner'")).n;
+  const owners = await activeOwners();
   if (!target || id === res.locals.staff.id) {
     flash(req, 'error', 'You cannot change your own role.');
   } else if (!await roleAllowed(res, role) || (target.role === 'owner' && res.locals.staff.role !== 'owner')) {
@@ -339,11 +366,44 @@ router.post('/staff/:id/role', async (req, res) => {
   res.redirect('/admin/settings/staff');
 });
 
+// Deactivating keeps the account and everything it is linked to (notes, orders, audit history), but
+// the person can't sign in, reset their password or be booked, and their open sessions end at once.
+router.post('/staff/:id/deactivate', async (req, res) => {
+  const id = toInt(req.params.id);
+  const target = await get('SELECT * FROM staff WHERE id = ?', id);
+  if (!target || id === res.locals.staff.id) {
+    flash(req, 'error', 'You cannot deactivate yourself.');
+  } else if (target.role === 'owner' && res.locals.staff.role !== 'owner') {
+    flash(req, 'error', 'Only an owner can deactivate another owner.');
+  } else if (target.role === 'owner' && !target.deactivated_at && await activeOwners() <= 1) {
+    flash(req, 'error', 'The store needs at least one active owner.');
+  } else if (!target.deactivated_at) {
+    await run('UPDATE staff SET deactivated_at = now() WHERE id = ?', id);
+    await endStaffSessions(id);
+    await audit.record(req, 'staff.deactivated', { entityType: 'staff', entityId: id, details: { email: target.email, role: target.role } });
+    flash(req, 'success', `${target.name} is deactivated and has been signed out everywhere. Their history is kept.`);
+  }
+  res.redirect('/admin/settings/staff');
+});
+
+router.post('/staff/:id/reactivate', async (req, res) => {
+  const id = toInt(req.params.id);
+  const target = await get('SELECT * FROM staff WHERE id = ?', id);
+  if (target && target.role === 'owner' && res.locals.staff.role !== 'owner') {
+    flash(req, 'error', 'Only an owner can reactivate an owner.');
+  } else if (target && target.deactivated_at) {
+    await run('UPDATE staff SET deactivated_at = NULL WHERE id = ?', id);
+    await audit.record(req, 'staff.reactivated', { entityType: 'staff', entityId: id, details: { email: target.email, role: target.role } });
+    flash(req, 'success', `${target.name} can sign in again.`);
+  }
+  res.redirect('/admin/settings/staff');
+});
+
 router.post('/staff/:id/delete', async (req, res) => {
   const id = toInt(req.params.id);
-  const owners = (await get("SELECT COUNT(*) AS n FROM staff WHERE role = 'owner'")).n;
+  const owners = await activeOwners();
   const target = await get('SELECT * FROM staff WHERE id = ?', id);
-  if (!target || id === res.locals.staff.id || (target.role === 'owner' && owners <= 1)) {
+  if (!target || id === res.locals.staff.id || (target.role === 'owner' && !target.deactivated_at && owners <= 1)) {
     flash(req, 'error', 'You cannot remove yourself or the last owner.');
   } else if (target.role === 'owner' && res.locals.staff.role !== 'owner') {
     flash(req, 'error', 'Only an owner can remove another owner.');

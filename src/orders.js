@@ -46,7 +46,7 @@ async function upsertCustomer({ email, first_name, last_name, phone, accepts_mar
  * Places an order from a priced cart. Decrements inventory, increments discount usage
  * and records the customer. Throws (status 409) if stock ran out since the cart was built.
  */
-async function createOrder({ cart, totals, contact, shippingAddress, billingAddress, shipping, discount, payment, note, customerId, source = 'web', giftCard = null, allowOversell = false }) {
+async function createOrder({ cart, totals, contact, shippingAddress, billingAddress, shipping, discount, payment, note, customerId, source = 'web', giftCard = null, allowOversell = false, checkoutKey = null }) {
   const orderId = await tx(async () => {
     await get('SELECT pg_advisory_xact_lock(72001)'); // serializes order-number assignment
     const costs = new Map();
@@ -87,11 +87,11 @@ async function createOrder({ cart, totals, contact, shippingAddress, billingAddr
     const number = Math.max(1000, last.n || 1000) + 1;
     const id = await insert(`INSERT INTO orders (number, token, customer_id, email, phone, financial_status, currency, subtotal,
         discount_total, shipping_total, tax_total, total, discount_code, shipping_method, shipping_address,
-        billing_address, payment_method, note, source) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        billing_address, payment_method, note, source, checkout_key) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     number, token(16), cid, contact.email, contact.phone || '', settings.load('store').currency,
     totals.subtotal, totals.discount_total, totals.shipping_total, totals.tax_total, totals.total,
     discount ? discount.code : '', shipping ? shipping.name : '', JSON.stringify(shippingAddress || {}),
-    JSON.stringify(billingAddress || shippingAddress || {}), payment.name, note || '', source);
+    JSON.stringify(billingAddress || shippingAddress || {}), payment.name, note || '', source, checkoutKey || null);
     for (const line of cart.lines) {
       const comps = bundles.get(line.variant_id);
       const itemId = await insert(`INSERT INTO order_items (order_id, product_id, variant_id, title, variant_title, sku, image, price, quantity, requires_shipping, unit_cost,

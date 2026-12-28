@@ -1,6 +1,6 @@
 'use strict';
 const express = require('express');
-const { requireStaff, requirePermission: allow, flash } = require('../../middleware');
+const { requireStaff, requirePermission: allow, flash, denied } = require('../../middleware');
 const { navFor, showSettings } = require('../../admin-nav');
 
 const router = express.Router();
@@ -75,6 +75,15 @@ router.post('/dashboard/widgets', async (req, res) => {
   const show = new Set([].concat(req.body.show || []));
   await w.setHidden(res.locals.staff.id, w.WIDGETS.map(([k]) => k).filter((k) => !show.has(k)));
   res.redirect('/admin');
+});
+// Deleting needs its own permission on top of the area's edit permission. Personal items (your own
+// saved searches and time off) and un-assigning a practitioner aren't record deletions.
+const DELETE_ROUTE = /\/(delete|remove)$/;
+const PERSONAL_DELETE = /^\/(herbs\/saved\/\d+|schedule\/time-off\/\d+|clinic\/patients\/\d+\/assignments\/\d+)\/delete$/;
+router.use((req, res, next) => {
+  if (req.method !== 'POST' || !DELETE_ROUTE.test(req.path) || PERSONAL_DELETE.test(req.path)) return next();
+  if (!res.locals.can('records.delete')) return denied(req, res, 'records.delete');
+  next();
 });
 router.use('/analytics/profitability', allow('costing.manage'), require('./profitability'));
 router.use('/analytics', allow('analytics.view'));

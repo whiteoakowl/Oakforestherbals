@@ -19,7 +19,7 @@
     </div>
     <div class="grid-2">
       <label class="field"><span>Username</span><input name="smtp_user" value="<%= s.smtp_user %>" autocomplete="off"></label>
-      <label class="field"><span>Password</span><input type="password" name="smtp_pass" value="<%= s.smtp_pass %>" autocomplete="off"></label>
+      <label class="field"><span>Password</span><input type="password" name="smtp_pass" value="" autocomplete="new-password" placeholder="<%= s.smtp_pass ? 'Saved (encrypted) — leave blank to keep' : '' %>"></label>
     </div>
   </div>
   <div class="card form-stack">

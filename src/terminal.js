@@ -2,10 +2,11 @@
 // Stripe Terminal, server-driven: the server sends a payment to a Stripe smart reader (BBPOS WisePOS E,
 // Stripe Reader S700) on the counter, and the point of sale waits for the customer to tap or insert their
 // card. No card data passes through this site. In test mode a simulated reader can "tap" a test card.
+const secrets = require('./secrets');
 const settings = require('./settings');
 const stripe = require('./stripe');
 
-const secretKey = () => process.env.STRIPE_SECRET_KEY || settings.load('payments').stripe_secret_key || '';
+const secretKey = () => process.env.STRIPE_SECRET_KEY || secrets.reveal('payments', 'stripe_secret_key') || '';
 const testMode = () => secretKey().startsWith('sk_test_');
 const readerId = () => settings.load('pos').terminal_reader || '';
 const ready = () => Boolean(stripe.stripeConfigured() && readerId());

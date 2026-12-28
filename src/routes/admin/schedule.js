@@ -34,7 +34,7 @@ function manageAll(req, res, next) {
 
 // Which practitioners this person can see.
 async function staffScope(req) {
-  if (req.all) return all('SELECT s.id, s.name FROM staff s ORDER BY s.name');
+  if (req.all) return all('SELECT s.id, s.name FROM staff s WHERE s.deactivated_at IS NULL ORDER BY s.name');
   return [{ id: req.res.locals.staff.id, name: req.res.locals.staff.name }];
 }
 

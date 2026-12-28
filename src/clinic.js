@@ -116,7 +116,7 @@ async function practitioners(patientId) {
 
 // Staff who could be assigned: anyone whose role can see assigned or all patients.
 async function assignableStaff() {
-  const rows = await all(`SELECT s.id, s.name, s.email, s.role FROM staff s ORDER BY s.name`);
+  const rows = await all(`SELECT s.id, s.name, s.email, s.role FROM staff s WHERE s.deactivated_at IS NULL ORDER BY s.name`);
   const { forRole } = require('./permissions');
   const out = [];
   for (const s of rows) {

@@ -1,6 +1,7 @@
 'use strict';
 // Transactional email. Every message is recorded in email_outbox (visible in admin);
 // it is delivered over SMTP when SMTP is configured in Settings > Notifications.
+const secrets = require('./secrets');
 const path = require('node:path');
 const ejs = require('ejs');
 const nodemailer = require('nodemailer');
@@ -17,7 +18,7 @@ function transport(n) {
     host: n.smtp_host,
     port: Number(n.smtp_port) || 587,
     secure: !!n.smtp_secure,
-    auth: n.smtp_user ? { user: n.smtp_user, pass: process.env.SMTP_PASS || n.smtp_pass } : undefined,
+    auth: n.smtp_user ? { user: n.smtp_user, pass: process.env.SMTP_PASS || secrets.reveal('notifications', 'smtp_pass') } : undefined,
   });
 }
 

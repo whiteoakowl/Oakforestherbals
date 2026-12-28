@@ -4,7 +4,9 @@ const bcrypt = require('bcryptjs');
 const crypto = require('node:crypto');
 const { get, all, run, insert } = require('../../db');
 const settings = require('../../settings');
-const { flash, throttle } = require('../../middleware');
+const {
+  flash, throttle, accountLocked, accountFailed, accountSucceeded, ACCOUNT_LOCKED_MESSAGE,
+} = require('../../middleware');
 const audit = require('../../audit');
 const twofactor = require('../../twofactor');
 
@@ -61,12 +63,20 @@ router.get('/login', async (req, res) => {
 });
 
 router.post('/login', throttle('staff'), async (req, res) => {
-  const staff = await get('SELECT * FROM staff WHERE email = ?', String(req.body.email || '').trim());
+  const email = String(req.body.email || '').trim();
+  if (await accountLocked('staff', email)) {
+    await audit.record(req, 'staff.login_locked', { details: { email: email.slice(0, 200) } });
+    flash(req, 'error', ACCOUNT_LOCKED_MESSAGE);
+    return res.redirect(`/admin/login?next=${encodeURIComponent(safeNext(req.body.next))}`);
+  }
+  const staff = await get('SELECT * FROM staff WHERE email = ? AND deactivated_at IS NULL', email);
   if (!staff || !bcrypt.compareSync(String(req.body.password || ''), staff.password_hash)) {
-    await audit.record(req, 'staff.login_failed', { details: { email: String(req.body.email || '').trim().slice(0, 200) } });
+    await accountFailed('staff', email);
+    await audit.record(req, 'staff.login_failed', { details: { email: email.slice(0, 200) } });
     flash(req, 'error', 'Incorrect email or password.');
     return res.redirect(`/admin/login?next=${encodeURIComponent(safeNext(req.body.next))}`);
   }
+  await accountSucceeded('staff', email);
   if (staff.totp_enabled_at) {
     // Password was right; the code from their authenticator app is still needed.
     req.session.pending2fa = { staffId: staff.id, next: safeNext(req.body.next), at: Date.now(), attempts: 0 };
@@ -94,7 +104,7 @@ router.post('/login/verify', throttle('staff2fa'), async (req, res) => {
     flash(req, 'error', 'That took too long or had too many tries. Please sign in again.');
     return res.redirect('/admin/login');
   }
-  const staff = await get('SELECT id, name, email FROM staff WHERE id = ?', p.staffId);
+  const staff = await get('SELECT id, name, email FROM staff WHERE id = ? AND deactivated_at IS NULL', p.staffId);
   const result = staff ? await twofactor.check(staff.id, req.body.code) : { ok: false };
   if (!result.ok) {
     p.attempts += 1;
@@ -117,7 +127,7 @@ const recoveryKey = () => process.env.ADMIN_RECOVERY_KEY || '';
 router.get('/forgot', (req, res) => res.render('admin/forgot', { title: 'Reset your password', recovery: Boolean(recoveryKey()) }));
 
 router.post('/forgot', throttle('staffreset'), async (req, res) => {
-  const staff = await get('SELECT id, email, name FROM staff WHERE email = ?', String(req.body.email || '').trim());
+  const staff = await get('SELECT id, email, name FROM staff WHERE email = ? AND deactivated_at IS NULL', String(req.body.email || '').trim());
   if (staff) {
     const t = crypto.randomBytes(32).toString('base64url');
     await run("INSERT INTO staff_password_resets (token_hash, staff_id, expires_at) VALUES (?, ?, now() + interval '1 hour')", hashToken(t), staff.id);
@@ -131,7 +141,7 @@ router.post('/forgot', throttle('staffreset'), async (req, res) => {
 });
 
 async function resetRow(token) {
-  return get('SELECT r.*, s.email, s.name FROM staff_password_resets r JOIN staff s ON s.id = r.staff_id WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > now()', hashToken(token));
+  return get('SELECT r.*, s.email, s.name FROM staff_password_resets r JOIN staff s ON s.id = r.staff_id WHERE s.deactivated_at IS NULL AND r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > now()', hashToken(token));
 }
 
 router.get('/reset/:token', async (req, res) => {
@@ -148,6 +158,8 @@ router.post('/reset/:token', throttle('staffreset'), async (req, res) => {
   const claimed = await run('UPDATE staff_password_resets SET used_at = now() WHERE token_hash = ? AND used_at IS NULL', r.token_hash);
   if (!claimed.changes) return res.redirect('/admin/forgot');
   await run('UPDATE staff SET password_hash = ? WHERE id = ?', bcrypt.hashSync(password, 10), r.staff_id);
+  // A new password lifts the wrong-password lock on the account.
+  await accountSucceeded('staff', (await get('SELECT email FROM staff WHERE id = ?', r.staff_id)).email);
   await endSessions(r.staff_id);
   await audit.record(req, 'staff.password_reset', { entityType: 'staff', entityId: r.staff_id, actor: { type: 'staff', id: r.staff_id, name: r.name } });
   flash(req, 'success', 'Password changed. Log in with your new password.');
@@ -163,7 +175,7 @@ const recoveryOpen = (req) => Boolean(recoveryKey() && req.session.recoveryAt &&
 
 router.get('/recover', async (req, res) => {
   if (!recoveryKey()) return res.render('admin/recover', { title: 'Recover the owner account', enabled: false, owners: null });
-  const owners = recoveryOpen(req) ? await all("SELECT id, name, email, totp_enabled_at IS NOT NULL AS two_factor FROM staff WHERE role = 'owner' ORDER BY id") : null;
+  const owners = recoveryOpen(req) ? await all("SELECT id, name, email, totp_enabled_at IS NOT NULL AS two_factor FROM staff WHERE role = 'owner' AND deactivated_at IS NULL ORDER BY id") : null;
   res.render('admin/recover', { title: 'Recover the owner account', enabled: true, owners });
 });
 
@@ -182,11 +194,13 @@ router.post('/recover', throttle('recover'), async (req, res) => {
 
 router.post('/recover/reset', throttle('recover'), async (req, res) => {
   if (!recoveryOpen(req)) { flash(req, 'error', 'Enter the recovery key again.'); return res.redirect('/admin/recover'); }
-  const owner = await get("SELECT id, name, email FROM staff WHERE id = ? AND role = 'owner'", Number(req.body.staff_id) || 0);
+  const owner = await get("SELECT id, name, email FROM staff WHERE id = ? AND role = 'owner' AND deactivated_at IS NULL", Number(req.body.staff_id) || 0);
   const password = String(req.body.password || '');
   if (!owner) { flash(req, 'error', 'Choose the owner account.'); return res.redirect('/admin/recover'); }
   if (password.length < 8 || password !== String(req.body.confirm || '')) { flash(req, 'error', 'Enter the same new password twice, at least 8 characters.'); return res.redirect('/admin/recover'); }
   await run('UPDATE staff SET password_hash = ? WHERE id = ?', bcrypt.hashSync(password, 10), owner.id);
+  // A new password lifts the wrong-password lock on the account.
+  await accountSucceeded('staff', (await get('SELECT email FROM staff WHERE id = ?', owner.id)).email);
   if (req.body.disable_two_factor === '1') await twofactor.disable(owner.id);
   await endSessions(owner.id);
   req.session.recoveryAt = null;
