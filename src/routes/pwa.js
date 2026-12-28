@@ -28,6 +28,7 @@ staticRouter.get('/sw.js', (req, res) => {
   res.sendFile(path.join(PUBLIC, 'sw.js'));
 });
 staticRouter.get('/offline.html', (req, res) => res.sendFile(path.join(PUBLIC, 'offline.html')));
+staticRouter.get('/offline.js', (req, res) => res.sendFile(path.join(PUBLIC, 'offline.js')));
 staticRouter.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(PUBLIC, 'apple-touch-icon.png')));
 
 // Manifests use the store's name and theme colours, so they need settings loaded.

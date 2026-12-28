@@ -1590,6 +1590,118 @@ CREATE TABLE IF NOT EXISTS staff_password_resets (
 ALTER TABLE staff ADD COLUMN IF NOT EXISTS must_change_password INTEGER NOT NULL DEFAULT 0;
 `,
   },
+  {
+    id: '0020_foreign_key_indexes',
+    sql: `
+-- Every column that links to another table gets an index, so lists filtered by it and deletes of the
+-- linked row stay fast as records grow (Postgres indexes primary keys, not the columns pointing at them).
+CREATE INDEX IF NOT EXISTS idx_abandoned_checkouts_customer_id ON abandoned_checkouts (customer_id);
+CREATE INDEX IF NOT EXISTS idx_abandoned_checkouts_order_id ON abandoned_checkouts (order_id);
+CREATE INDEX IF NOT EXISTS idx_addresses_customer_id ON addresses (customer_id);
+CREATE INDEX IF NOT EXISTS idx_appointment_type_staff_staff_id ON appointment_type_staff (staff_id);
+CREATE INDEX IF NOT EXISTS idx_appointment_waitlist_customer_id ON appointment_waitlist (customer_id);
+CREATE INDEX IF NOT EXISTS idx_appointment_waitlist_staff_id ON appointment_waitlist (staff_id);
+CREATE INDEX IF NOT EXISTS idx_appointment_waitlist_type_id ON appointment_waitlist (type_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_type_id ON appointments (type_id);
+CREATE INDEX IF NOT EXISTS idx_care_plan_items_formula_id ON care_plan_items (formula_id);
+CREATE INDEX IF NOT EXISTS idx_care_plan_items_fullscript_product_id ON care_plan_items (fullscript_product_id);
+CREATE INDEX IF NOT EXISTS idx_care_plan_items_herb_id ON care_plan_items (herb_id);
+CREATE INDEX IF NOT EXISTS idx_care_plan_items_variant_id ON care_plan_items (variant_id);
+CREATE INDEX IF NOT EXISTS idx_care_plans_case_id ON care_plans (case_id);
+CREATE INDEX IF NOT EXISTS idx_care_plans_created_by ON care_plans (created_by);
+CREATE INDEX IF NOT EXISTS idx_client_packages_invoice_id ON client_packages (invoice_id);
+CREATE INDEX IF NOT EXISTS idx_client_packages_package_id ON client_packages (package_id);
+CREATE INDEX IF NOT EXISTS idx_clinic_cases_practitioner_id ON clinic_cases (practitioner_id);
+CREATE INDEX IF NOT EXISTS idx_clinical_notes_amends_note_id ON clinical_notes (amends_note_id);
+CREATE INDEX IF NOT EXISTS idx_clinical_notes_author_id ON clinical_notes (author_id);
+CREATE INDEX IF NOT EXISTS idx_collection_products_product_id ON collection_products (product_id);
+CREATE INDEX IF NOT EXISTS idx_communities_course_id ON communities (course_id);
+CREATE INDEX IF NOT EXISTS idx_communities_facilitator_id ON communities (facilitator_id);
+CREATE INDEX IF NOT EXISTS idx_community_members_patient_id ON community_members (patient_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_member_id ON community_posts (member_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_parent_id ON community_posts (parent_id);
+CREATE INDEX IF NOT EXISTS idx_community_posts_staff_id ON community_posts (staff_id);
+CREATE INDEX IF NOT EXISTS idx_course_lessons_lesson_id ON course_lessons (lesson_id);
+CREATE INDEX IF NOT EXISTS idx_digital_files_variant_id ON digital_files (variant_id);
+CREATE INDEX IF NOT EXISTS idx_dispensings_case_id ON dispensings (case_id);
+CREATE INDEX IF NOT EXISTS idx_dispensings_dispensed_by ON dispensings (dispensed_by);
+CREATE INDEX IF NOT EXISTS idx_dispensings_formula_id ON dispensings (formula_id);
+CREATE INDEX IF NOT EXISTS idx_dispensings_invoice_id ON dispensings (invoice_id);
+CREATE INDEX IF NOT EXISTS idx_download_links_digital_file_id ON download_links (digital_file_id);
+CREATE INDEX IF NOT EXISTS idx_expenses_purchase_order_id ON expenses (purchase_order_id);
+CREATE INDEX IF NOT EXISTS idx_finished_goods_lots_batch_id ON finished_goods_lots (batch_id);
+CREATE INDEX IF NOT EXISTS idx_form_assignments_form_id ON form_assignments (form_id);
+CREATE INDEX IF NOT EXISTS idx_form_submissions_form_id ON form_submissions (form_id);
+CREATE INDEX IF NOT EXISTS idx_formula_ingredients_material_id ON formula_ingredients (material_id);
+CREATE INDEX IF NOT EXISTS idx_formulas_output_material_id ON formulas (output_material_id);
+CREATE INDEX IF NOT EXISTS idx_formulas_owner_id ON formulas (owner_id);
+CREATE INDEX IF NOT EXISTS idx_fulfillments_order_id ON fulfillments (order_id);
+CREATE INDEX IF NOT EXISTS idx_fullscript_products_herb_id ON fullscript_products (herb_id);
+CREATE INDEX IF NOT EXISTS idx_gift_card_transactions_order_id ON gift_card_transactions (order_id);
+CREATE INDEX IF NOT EXISTS idx_gift_cards_customer_id ON gift_cards (customer_id);
+CREATE INDEX IF NOT EXISTS idx_gift_cards_order_id ON gift_cards (order_id);
+CREATE INDEX IF NOT EXISTS idx_herb_constituents_class_term_id ON herb_constituents (class_term_id);
+CREATE INDEX IF NOT EXISTS idx_herb_constituents_source_id ON herb_constituents (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_favorites_herb_id ON herb_favorites (herb_id);
+CREATE INDEX IF NOT EXISTS idx_herb_names_tradition_id ON herb_names (tradition_id);
+CREATE INDEX IF NOT EXISTS idx_herb_preparations_method_term_id ON herb_preparations (method_term_id);
+CREATE INDEX IF NOT EXISTS idx_herb_preparations_source_id ON herb_preparations (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_safety_source_id ON herb_safety (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_saved_searches_staff_id ON herb_saved_searches (staff_id);
+CREATE INDEX IF NOT EXISTS idx_herb_staff_notes_herb_id ON herb_staff_notes (herb_id);
+CREATE INDEX IF NOT EXISTS idx_herb_term_links_source_id ON herb_term_links (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_terms_tradition_id ON herb_terms (tradition_id);
+CREATE INDEX IF NOT EXISTS idx_herb_tradition_profiles_source_id ON herb_tradition_profiles (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_tradition_profiles_tradition_id ON herb_tradition_profiles (tradition_id);
+CREATE INDEX IF NOT EXISTS idx_herb_uses_body_system_term_id ON herb_uses (body_system_term_id);
+CREATE INDEX IF NOT EXISTS idx_herb_uses_source_id ON herb_uses (source_id);
+CREATE INDEX IF NOT EXISTS idx_herb_uses_tradition_id ON herb_uses (tradition_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_transactions_purchase_order_id ON inventory_transactions (purchase_order_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_appointment_id ON invoices (appointment_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_case_id ON invoices (case_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_staff_id ON invoices (staff_id);
+CREATE INDEX IF NOT EXISTS idx_leads_customer_id ON leads (customer_id);
+CREATE INDEX IF NOT EXISTS idx_leads_owner_id ON leads (owner_id);
+CREATE INDEX IF NOT EXISTS idx_lesson_assignments_care_plan_id ON lesson_assignments (care_plan_id);
+CREATE INDEX IF NOT EXISTS idx_lesson_assignments_course_id ON lesson_assignments (course_id);
+CREATE INDEX IF NOT EXISTS idx_lesson_assignments_lesson_id ON lesson_assignments (lesson_id);
+CREATE INDEX IF NOT EXISTS idx_lesson_progress_lesson_id ON lesson_progress (lesson_id);
+CREATE INDEX IF NOT EXISTS idx_lesson_questions_lesson_id ON lesson_questions (lesson_id);
+CREATE INDEX IF NOT EXISTS idx_lessons_herb_id ON lessons (herb_id);
+CREATE INDEX IF NOT EXISTS idx_material_lots_location_id ON material_lots (location_id);
+CREATE INDEX IF NOT EXISTS idx_material_lots_purchase_order_item_id ON material_lots (purchase_order_item_id);
+CREATE INDEX IF NOT EXISTS idx_material_lots_supplier_id ON material_lots (supplier_id);
+CREATE INDEX IF NOT EXISTS idx_materials_herb_id ON materials (herb_id);
+CREATE INDEX IF NOT EXISTS idx_materials_supplier_id ON materials (supplier_id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender_staff_id ON messages (sender_staff_id);
+CREATE INDEX IF NOT EXISTS idx_note_templates_owner_id ON note_templates (owner_id);
+CREATE INDEX IF NOT EXISTS idx_notification_reads_staff_id ON notification_reads (staff_id);
+CREATE INDEX IF NOT EXISTS idx_orders_gift_card_id ON orders (gift_card_id);
+CREATE INDEX IF NOT EXISTS idx_orders_subscription_id ON orders (subscription_id);
+CREATE INDEX IF NOT EXISTS idx_package_uses_client_package_id ON package_uses (client_package_id);
+CREATE INDEX IF NOT EXISTS idx_password_resets_customer_id ON password_resets (customer_id);
+CREATE INDEX IF NOT EXISTS idx_patient_documents_uploaded_by ON patient_documents (uploaded_by);
+CREATE INDEX IF NOT EXISTS idx_patient_health_items_recorded_by ON patient_health_items (recorded_by);
+CREATE INDEX IF NOT EXISTS idx_patients_created_by ON patients (created_by);
+CREATE INDEX IF NOT EXISTS idx_practitioner_hours_staff_id ON practitioner_hours (staff_id);
+CREATE INDEX IF NOT EXISTS idx_practitioner_time_off_staff_id ON practitioner_time_off (staff_id);
+CREATE INDEX IF NOT EXISTS idx_product_reviews_customer_id ON product_reviews (customer_id);
+CREATE INDEX IF NOT EXISTS idx_production_batch_events_batch_id ON production_batch_events (batch_id);
+CREATE INDEX IF NOT EXISTS idx_production_batch_inputs_material_id ON production_batch_inputs (material_id);
+CREATE INDEX IF NOT EXISTS idx_production_batches_formula_id ON production_batches (formula_id);
+CREATE INDEX IF NOT EXISTS idx_production_batches_output_material_id ON production_batches (output_material_id);
+CREATE INDEX IF NOT EXISTS idx_production_batches_variant_id ON production_batches (variant_id);
+CREATE INDEX IF NOT EXISTS idx_production_quality_checks_batch_id ON production_quality_checks (batch_id);
+CREATE INDEX IF NOT EXISTS idx_purchase_order_items_material_id ON purchase_order_items (material_id);
+CREATE INDEX IF NOT EXISTS idx_purchase_orders_supplier_id ON purchase_orders (supplier_id);
+CREATE INDEX IF NOT EXISTS idx_role_permissions_permission_key ON role_permissions (permission_key);
+CREATE INDEX IF NOT EXISTS idx_staff_role ON staff (role);
+CREATE INDEX IF NOT EXISTS idx_staff_password_resets_staff_id ON staff_password_resets (staff_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_invoices_order_id ON subscription_invoices (order_id);
+CREATE INDEX IF NOT EXISTS idx_subscription_invoices_subscription_id ON subscription_invoices (subscription_id);
+CREATE INDEX IF NOT EXISTS idx_subscriptions_variant_id ON subscriptions (variant_id);
+`,
+  },
 ];
 
 // Supabase publishes the public schema through its Data API (PostgREST) to anyone holding the

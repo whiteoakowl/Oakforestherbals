@@ -13,10 +13,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="<%= store.name %>">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script src="/public/js/pwa.js" defer></script>
+<script src="<%= asset('/public/js/pwa.js') %>" nonce="<%= cspNonce %>" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/public/css/admin.css">
-<script>try { if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
+<link rel="stylesheet" href="<%= asset('/public/css/admin.css') %>">
+<script nonce="<%= cspNonce %>">try { if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('nav-collapsed'); } catch (e) {}</script>
 </head>

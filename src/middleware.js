@@ -7,6 +7,7 @@ const catalog = require('./catalog');
 const { themeColors } = require('./colors');
 const permissions = require('./permissions');
 const audit = require('./audit');
+const { asset } = require('./assets');
 
 // CSRF: one token per session, required on every non-GET request.
 function csrfToken(req) {
@@ -59,6 +60,8 @@ async function locals(req, res, next) {
   res.locals.stripHtml = utils.stripHtml;
   res.locals.path = req.path;
   res.locals.originalPath = req.originalUrl.split('?')[0];
+  // The site's public address, for canonical links and share images (BASE_URL wins for a custom domain).
+  res.locals.siteUrl = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
   res.locals.query = req.query;
   res.locals.cartCount = (req.session.cart || []).reduce((s, i) => s + i.quantity, 0);
   const [staff, customer, menus] = await Promise.all([
@@ -156,7 +159,37 @@ function throttle(scope) {
   };
 }
 
+// Content-Security-Policy: the browser only runs scripts this site served with this request's
+// nonce (plus whatever those scripts load, e.g. an analytics tag), so injected <script> tags and
+// inline onclick handlers can't run. Styles stay permissive: pages use inline style attributes.
+function contentSecurityPolicy(nonce) {
+  return [
+    "default-src 'self'",
+    `script-src 'nonce-${nonce}' 'strict-dynamic' 'self' https:`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "media-src 'self' https:",
+    "connect-src 'self' https:",
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com https://www.googletagmanager.com",
+    "worker-src 'self'",
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'self'",
+    "form-action 'self' https://checkout.stripe.com https://billing.stripe.com",
+    'upgrade-insecure-requests',
+  ].join('; ');
+}
+
+// Spam bots fill in every field, including the hidden "website" field people never see.
+const filledHoneypot = (req) => Boolean(String((req.body && req.body.website) || '').trim());
+
 function securityHeaders(req, res, next) {
+  const nonce = crypto.randomBytes(16).toString('base64');
+  res.locals.cspNonce = nonce;
+  res.locals.asset = asset;
+  res.set('Content-Security-Policy', contentSecurityPolicy(nonce));
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.set('X-Frame-Options', 'SAMEORIGIN');
@@ -165,5 +198,5 @@ function securityHeaders(req, res, next) {
 
 module.exports = {
   csrfGuard, verifyCsrf, flash, loadSettings, locals, requireStaff, requireOwner, requirePermission, requireCustomer,
-  storefrontPassword, trackView, throttle, securityHeaders,
+  storefrontPassword, trackView, throttle, securityHeaders, contentSecurityPolicy, filledHoneypot,
 };

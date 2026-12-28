@@ -7,7 +7,7 @@
   .row { display: flex; justify-content: space-between; gap: 4mm; }
   @media print { .noprint { display: none; } body { margin: 0; } .label { border: 0; } }
 </style></head><body>
-<p class="noprint"><button onclick="window.print()">Print</button></p>
+<p class="noprint"><button data-print>Print</button></p>
 <div class="label">
   <div class="row"><strong><%= store.name %></strong><span class="small"><%= d.code %></span></div>
   <h1><%= d.formula_name %> — <%= Number(d.quantity) %> <%= d.unit %></h1>
@@ -17,4 +17,4 @@
   <div class="row small"><span>Made <%= ymd(d.created_at instanceof Date ? d.created_at.toISOString() : d.created_at) %> by <%= d.dispensed_by_name %></span><% if (d.best_before) { %><span>Best before <%= ymd(d.best_before) %></span><% } %></div>
   <p class="small">Keep out of reach of children. Store in a cool, dark place.</p>
 </div>
-</body></html>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html>

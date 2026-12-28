@@ -12,7 +12,7 @@
   @media print { .actions { display: none; } body { margin: 0; } }
 </style></head>
 <body>
-  <div class="actions"><button onclick="window.print()">Print receipt</button><a href="/admin/pos">New sale</a><a href="/admin/orders/<%= order.id %>">View order</a></div>
+  <div class="actions"><button data-print>Print receipt</button><a href="/admin/pos">New sale</a><a href="/admin/orders/<%= order.id %>">View order</a></div>
   <h1><%= store.name %></h1>
   <% if (store.address) { %><p class="center muted"><%= store.address %></p><% } %>
   <p class="center muted">Receipt <%= order.name %> · <%= formatDate(order.created_at, true) %></p>
@@ -31,4 +31,4 @@
     <% } %>
   </table>
   <p class="center muted">Thank you!</p>
-</body></html>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html>

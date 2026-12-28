@@ -23,6 +23,7 @@
       <form action="/newsletter" method="post" class="inline-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="email" name="email" placeholder="Email address" required aria-label="Email address">
+        <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
         <button class="btn">Subscribe</button>
       </form>
     </div>
@@ -37,6 +38,7 @@
     </span>
   </div>
 </footer>
-<script src="/public/js/store.js" defer></script>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script>
+<script src="<%= asset('/public/js/store.js') %>" nonce="<%= cspNonce %>" defer></script>
 </body>
 </html>

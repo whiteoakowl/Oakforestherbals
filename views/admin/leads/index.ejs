@@ -3,7 +3,7 @@
   <%- include('../partials/page-header', { heading: 'Leads', actions: '<button type="button" class="btn btn-primary" data-dialog-open="new-lead">Add lead</button>' }) %>
   <form class="row-gap" method="get" style="margin-bottom:16px">
     <label class="visually-hidden" for="lead-q">Search leads</label><input id="lead-q" name="q" value="<%= q %>" placeholder="Search name, email or phone" style="max-width:320px">
-    <label class="check small"><input type="checkbox" name="mine" value="1" <%= mine ? 'checked' : '' %> onchange="this.form.submit()"> Only mine</label>
+    <label class="check small"><input type="checkbox" name="mine" value="1" <%= mine ? 'checked' : '' %> data-autosubmit> Only mine</label>
     <button class="btn btn-sm">Search</button>
   </form>
   <div class="kanban" data-kanban>
@@ -18,7 +18,7 @@
             <% if (l.next_follow_up) { %><div class="small <%= overdue ? 'critical-text' : 'muted' %>">Follow up <%= formatDate(l.next_follow_up) %></div><% } %>
             <form method="post" action="/admin/leads/<%= l.id %>" class="kanban-move"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="back" value="board">
               <label class="visually-hidden" for="stage-<%= l.id %>">Stage for <%= l.name %></label>
-              <select id="stage-<%= l.id %>" name="stage" onchange="this.form.submit()"><% for (const [k, lab] of STAGES) { %><option value="<%= k %>" <%= k === l.stage ? 'selected' : '' %>><%= lab %></option><% } %></select>
+              <select id="stage-<%= l.id %>" name="stage" data-autosubmit><% for (const [k, lab] of STAGES) { %><option value="<%= k %>" <%= k === l.stage ? 'selected' : '' %>><%= lab %></option><% } %></select>
             </form>
           </article>
         <% } %>

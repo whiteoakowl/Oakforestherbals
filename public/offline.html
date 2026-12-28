@@ -26,8 +26,8 @@
   <img src="/images/app-icon.svg" alt="">
   <h1>You're offline</h1>
   <p>There's no internet connection right now. Check your signal or Wi‑Fi, then try again.</p>
-  <button type="button" onclick="location.reload()">Try again</button>
+  <button type="button" id="retry">Try again</button>
 </main>
-<script>window.addEventListener('online', function () { location.reload(); });</script>
+<script src="/offline.js"></script>
 </body>
 </html>

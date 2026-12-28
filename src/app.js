@@ -19,7 +19,11 @@ app.disable('x-powered-by');
 
 app.use(mw.securityHeaders);
 // On Netlify these are served by the CDN before requests reach the function.
-app.use('/public', express.static(path.join(ROOT, 'public'), { maxAge: '1h' }));
+// Versioned URLs (?v=<hash>, see src/assets.js) never change content, so they can be kept for a year.
+app.use('/public', express.static(path.join(ROOT, 'public'), {
+  maxAge: '1h',
+  setHeaders: (res) => { if (res.req.query.v) res.set('Cache-Control', 'public, max-age=31536000, immutable'); },
+}));
 app.use('/images', express.static(path.join(ROOT, 'public', 'images'), { maxAge: '1d' }));
 const pwa = require('./routes/pwa');
 app.use(pwa.staticRouter);

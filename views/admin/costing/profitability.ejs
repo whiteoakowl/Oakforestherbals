@@ -3,7 +3,7 @@
   <%- include('../partials/page-header', { heading: 'Profitability', actions: `<a class="btn" href="/admin/analytics/profitability/export.csv?range=${range}">Export CSV</a>` }) %>
   <form class="range-form" method="get">
     <label class="visually-hidden" for="range">Period</label>
-    <select id="range" name="range" onchange="this.form.submit()"><% for (const [k, label] of Object.entries(RANGES)) { %><option value="<%= k %>" <%= k === range ? 'selected' : '' %>><%= label %></option><% } %></select>
+    <select id="range" name="range" data-autosubmit><% for (const [k, label] of Object.entries(RANGES)) { %><option value="<%= k %>" <%= k === range ? 'selected' : '' %>><%= label %></option><% } %></select>
     <input type="hidden" name="sort" value="<%= sort %>"><noscript><button class="btn">Show</button></noscript>
   </form>
   <div class="grid-3 stat-row">

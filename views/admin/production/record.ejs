@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %></title>
 <style>body{font-family:Helvetica,Arial,sans-serif;color:#111;background:#fff;max-width:800px;margin:24px auto;padding:0 16px;font-size:14px}table{width:100%;border-collapse:collapse;margin:10px 0}th,td{text-align:left;padding:6px;border:1px solid #bbb;vertical-align:top}.num{text-align:right}h1{margin:0}.muted{color:#555}.sig{display:flex;gap:24px;margin-top:24px}.sig div{flex:1;border-top:1px solid #111;padding-top:4px}@media print{.noprint{display:none}}</style></head>
 <body>
-  <p class="noprint"><button onclick="window.print()">Print</button></p>
+  <p class="noprint"><button data-print>Print</button></p>
   <h1>Batch manufacturing record</h1>
   <p class="muted"><%= store.name %></p>
   <table><tr><th>Batch</th><td><%= b.code %></td><th>Product / preparation</th><td><%= b.name %><%= b.formula_version ? ` (formula v${b.formula_version})` : '' %></td></tr>
@@ -22,4 +22,4 @@
   </tbody></table>
   <% if (b.notes) { %><h2>Notes</h2><p style="white-space:pre-wrap"><%= b.notes %></p><% } %>
   <div class="sig"><div>Made by</div><div>Checked by</div><div>Released by</div></div>
-</body></html>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html>

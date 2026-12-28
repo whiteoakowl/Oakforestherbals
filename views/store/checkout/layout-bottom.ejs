@@ -9,6 +9,6 @@
     <%- include('summary') %>
   </aside>
 </div>
-<script src="/public/js/store.js" defer></script>
+<script src="<%= asset('/public/js/store.js') %>" nonce="<%= cspNonce %>" defer></script>
 </body>
 </html>

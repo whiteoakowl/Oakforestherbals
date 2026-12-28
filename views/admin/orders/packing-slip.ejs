@@ -10,7 +10,7 @@
   @media print { .noprint { display: none; } }
 </style></head>
 <body>
-  <p class="noprint"><button onclick="window.print()">Print</button></p>
+  <p class="noprint"><button data-print>Print</button></p>
   <div class="head"><strong><%= store.name %></strong><span>Order <%= order.name %> · <%= formatDate(order.created_at) %></span></div>
   <div class="cols">
     <div><h4>Ship to</h4><%- include('../../partials/address', { a: order.shipping_address }) %></div>
@@ -22,4 +22,4 @@
   </table>
   <% if (order.note) { %><p><strong>Note:</strong> <%= order.note %></p><% } %>
   <p style="margin-top:32px">Thank you for shopping with us! <%= store.email %></p>
-</body></html>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html>

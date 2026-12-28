@@ -5,11 +5,28 @@ that is a numbered migration in `src/migrations.js`, applied once per database a
 transaction, and recorded in `schema_migrations`. Migrations are additive; nothing existing is
 dropped, renamed or rewritten without explicit approval.
 
+## Where migrations are recorded
+The store applies its own migrations (above) and records each one in the `public.schema_migrations`
+table. It does not use the Supabase CLI, so Supabase's own history table
+(`supabase_migrations.schema_migrations`) stays empty. Tools that only look there will report "no
+recorded migrations" even though every schema change is a numbered, recorded migration.
+
+## Backups
+The database is the only copy of orders, customers and clinic records. Supabase's free plan keeps no
+backups; the Pro plan takes a daily backup and keeps it for 7 days (Supabase → Database → Backups).
+Clinic fields and documents are encrypted with `CLINIC_ENCRYPTION_KEY`, so a backup is only usable
+together with that key: keep the key in a password manager.
+
 ## Always on: Row Level Security lockdown
 On every boot, any table in the `public` schema without RLS gets `ENABLE ROW LEVEL SECURITY`. No
 policies are added, so the Supabase Data API (anon/authenticated roles) can't read or write any
 table. The app connects as the table owner, which bypasses RLS, so it's unaffected. **Do not add
 `FORCE ROW LEVEL SECURITY`** — that would lock the app out too.
+
+## 0020_foreign_key_indexes
+An index on every column that links to another table (105 columns in 71 tables). Postgres indexes
+primary keys but not the columns pointing at them, so without these, filtered lists and deletes scan
+whole tables as they grow. `test/hardening.test.js` fails if a new link is added without an index.
 
 ## 0001_roles_permissions_audit
 | Table | Purpose |

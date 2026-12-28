@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Site health and spam protection
+
+### Added
+- **Database indexes** on every column that links to another table (migration `0020_foreign_key_indexes`),
+  so lists and deletes stay fast as records grow. A test now fails if a new link has no index.
+- **Content-Security-Policy** on every page. The browser runs only scripts the site served with that page's
+  one-time code (nonce), so injected scripts can't run. Inline `onclick`/`onchange` handlers were moved into
+  `public/js/actions.js` (`data-print`, `data-autosubmit`). The owner's analytics snippet gets the nonce too.
+- **Long caching** for stylesheets and scripts: they're linked as `?v=<content hash>`, so browsers keep them
+  for a year and still get every update immediately.
+- **Canonical links, share image and structured data**: every storefront page names its preferred address;
+  pages without their own image share the hero image, logo or app icon; the home page describes the store
+  with schema.org data (name, logo, links, site search).
+- **Spam protection**: hidden "website" trap field on the newsletter, contact and sign-up forms (bots that
+  fill it are quietly ignored); rate limits on the contact form, newsletter, reviews and the storefront
+  password; contact messages with more than 3 links are refused.
+
 ## Unreleased — Install as an app
 
 ### Added

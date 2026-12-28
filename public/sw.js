@@ -3,7 +3,7 @@
    they carry carts, sign-ins and admin data that must always be fresh. */
 'use strict';
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC_CACHE = `oakforest-static-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [
@@ -11,6 +11,7 @@ const PRECACHE = [
   '/images/app-icon.svg',
   '/images/favicon.svg',
   '/images/icons/icon-192.png',
+  '/offline.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -48,7 +49,14 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.open(STATIC_CACHE).then(async (cache) => {
       const cached = await cache.match(request);
       const network = fetch(request).then((response) => {
-        if (response.ok || response.type === 'opaque') cache.put(request, response.clone());
+        if (response.ok || response.type === 'opaque') {
+          cache.put(request, response.clone());
+          // A new ?v= version replaces the old copies of the same file.
+          if (url.search) cache.keys().then((keys) => keys.forEach((k) => {
+            const ku = new URL(k.url);
+            if (ku.pathname === url.pathname && ku.search !== url.search && ku.origin === url.origin) cache.delete(k);
+          }));
+        }
         return response;
       }).catch(() => cached);
       if (cached) {

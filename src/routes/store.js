@@ -5,7 +5,7 @@ const catalog = require('../catalog');
 const { buildCart, priceListFor, toSession } = require('../pricing');
 const settings = require('../settings');
 const mailer = require('../mailer');
-const { flash, throttle } = require('../middleware');
+const { flash, throttle, filledHoneypot } = require('../middleware');
 const { paginate, toInt, escapeHtml } = require('../utils');
 
 const router = express.Router();
@@ -41,8 +41,34 @@ router.get('/', async (req, res) => {
     title: seo.home_title || res.locals.store.name,
     description: seo.home_description,
     featured, featuredProducts, collections, articles,
+    structuredData: homeStructuredData(res.locals),
   });
 });
+
+// schema.org description of the business, so search engines can show its name, logo and links.
+function homeStructuredData({ store, theme, siteUrl }) {
+  const absolute = (u) => (/^https?:\/\//.test(u) ? u : siteUrl + u);
+  const sameAs = ['social_instagram', 'social_facebook', 'social_pinterest', 'social_tiktok'].map((k) => theme[k]).filter((u) => /^https?:\/\//.test(u || ''));
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'OnlineStore',
+      '@id': `${siteUrl}/#store`,
+      name: store.name,
+      url: `${siteUrl}/`,
+      logo: absolute(theme.logo && !/\.svg(\?|$)/i.test(theme.logo) ? theme.logo : '/images/icons/icon-512.png'),
+      ...(store.tagline ? { description: store.tagline } : {}),
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: store.name,
+      url: `${siteUrl}/`,
+      potentialAction: { '@type': 'SearchAction', target: `${siteUrl}/search?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+    },
+  ];
+}
 
 router.get('/collections', async (req, res) => {
   const collections = await all('SELECT * FROM collections WHERE published = 1 ORDER BY title');
@@ -103,7 +129,7 @@ async function renderProduct(req, res, next) {
 }
 router.get('/products/:handle', renderProduct);
 
-router.post('/products/:handle/reviews', async (req, res, next) => {
+router.post('/products/:handle/reviews', throttle('review'), async (req, res, next) => {
   const product = await catalog.productByHandle(req.params.handle);
   if (!product) return next();
   const out = await require('../reviews').submit(res.locals.customer, product.id, req.body);
@@ -292,11 +318,19 @@ router.get('/pages/contact', async (req, res) => {
   res.render('store/contact', { title: 'Contact us', page });
 });
 
-router.post('/contact', async (req, res) => {
-  const { name = '', email = '', message = '', website = '' } = req.body;
-  if (website) return res.redirect('/pages/contact'); // honeypot
+router.post('/contact', throttle('contact'), async (req, res) => {
+  const { name = '', email = '', message = '' } = req.body;
+  // A bot that filled the hidden field gets the normal thank-you, so it learns nothing.
+  if (filledHoneypot(req)) {
+    flash(req, 'success', 'Thanks for reaching out — we will get back to you soon.');
+    return res.redirect('/pages/contact');
+  }
   if (!email.includes('@') || !message.trim()) {
     flash(req, 'error', 'Please include your email and a message.');
+    return res.redirect('/pages/contact');
+  }
+  if ((String(message).match(/https?:\/\/|www\./gi) || []).length > 3) {
+    flash(req, 'error', 'Please include no more than 3 links in your message.');
     return res.redirect('/pages/contact');
   }
   const store = res.locals.store;
@@ -338,9 +372,11 @@ router.get('/policies/:type', async (req, res, next) => {
   res.render('store/page', { title: POLICY_TITLES[key], page: { title: POLICY_TITLES[key], body_html: body } });
 });
 
-router.post('/newsletter', async (req, res) => {
+router.post('/newsletter', throttle('newsletter'), async (req, res) => {
   const email = String(req.body.email || '').trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (filledHoneypot(req)) {
+    flash(req, 'success', 'Thanks for subscribing!');
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     flash(req, 'error', 'Please enter a valid email address.');
   } else {
     const existing = await get('SELECT id FROM customers WHERE email = ?', email);
@@ -358,7 +394,7 @@ router.get('/password', async (req, res) => {
   res.render('store/password', { title: res.locals.store.name, layoutless: true });
 });
 
-router.post('/password', async (req, res) => {
+router.post('/password', throttle('storepass'), async (req, res) => {
   if (String(req.body.password || '') === res.locals.store.password) {
     req.session.storefrontUnlocked = true;
     return res.redirect('/');

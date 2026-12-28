@@ -6,7 +6,7 @@ const { get, all, run, insert } = require('../db');
 const settings = require('../settings');
 const mailer = require('../mailer');
 const orders = require('../orders');
-const { flash, requireCustomer, throttle } = require('../middleware');
+const { flash, requireCustomer, throttle, filledHoneypot } = require('../middleware');
 const { token, toInt } = require('../utils');
 const { COUNTRIES } = require('../countries');
 
@@ -46,6 +46,7 @@ router.post('/login', throttle('customer'), async (req, res) => {
 router.get('/register', async (req, res) => res.render('store/account/register', { title: 'Create account' }));
 
 router.post('/register', throttle('register'), async (req, res) => {
+  if (filledHoneypot(req)) return res.redirect('/account/register'); // spam bot: no account is created
   const email = String(req.body.email || '').trim().toLowerCase();
   const password = String(req.body.password || '');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8) {

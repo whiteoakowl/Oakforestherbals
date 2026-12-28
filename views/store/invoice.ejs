@@ -1,4 +1,4 @@
-<% if (printOnly) { %><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %></title><style>body{font-family:Helvetica,Arial,sans-serif;color:#111;background:#fff;max-width:760px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse}th,td{padding:6px;border-bottom:1px solid #ddd;text-align:left}.num{text-align:right}@media print{.noprint{display:none}}</style></head><body><p class="noprint"><button onclick="window.print()">Print</button></p>
+<% if (printOnly) { %><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><%= title %></title><style>body{font-family:Helvetica,Arial,sans-serif;color:#111;background:#fff;max-width:760px;margin:24px auto;padding:0 16px}table{width:100%;border-collapse:collapse}th,td{padding:6px;border-bottom:1px solid #ddd;text-align:left}.num{text-align:right}@media print{.noprint{display:none}}</style></head><body><p class="noprint"><button data-print>Print</button></p>
 <% } else { %><%- include('partials/header') %><div class="container section narrow"><% } %>
   <h1 class="page-title">Invoice #<%= inv.number %></h1>
   <p><strong><%= store.name %></strong><br><%= store.address %><br><%= store.email %></p>
@@ -13,4 +13,4 @@
   <% if (inv.status === 'void') { %><p><strong>This invoice was cancelled.</strong></p><% } else if (inv.balance <= 0) { %><p><strong>Paid in full — thank you.</strong></p><% } %>
   <% if (canPay) { %><form method="post" action="/invoices/<%= inv.token %>/pay"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn">Pay <%= money(inv.balance) %> by card</button></form><% } %>
   <% if (inv.notes) { %><p><%= inv.notes %></p><% } %>
-<% if (printOnly) { %></body></html><% } else { %></div><%- include('partials/footer') %><% } %>
+<% if (printOnly) { %><script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html><% } else { %></div><%- include('partials/footer') %><% } %>

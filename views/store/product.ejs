@@ -144,8 +144,8 @@
 </section>
 <% } %>
 
-<script type="application/json" data-variants><%- variantsJson %></script>
-<script type="application/ld+json"><%- JSON.stringify({
+<script type="application/json" nonce="<%= cspNonce %>" data-variants><%- variantsJson %></script>
+<script type="application/ld+json" nonce="<%= cspNonce %>"><%- JSON.stringify({
   '@context': 'https://schema.org', '@type': 'Product', name: product.title, image: product.images.map((i) => i.url),
   description: stripHtml(product.description_html), sku: selected.sku || undefined, brand: product.vendor || undefined,
   aggregateRating: reviews.summary.count ? { '@type': 'AggregateRating', ratingValue: reviews.summary.average, reviewCount: reviews.summary.count } : undefined,

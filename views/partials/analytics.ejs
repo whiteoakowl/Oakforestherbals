@@ -1,2 +1,3 @@
 <%# Owner-supplied tracking snippet (Settings > Preferences), rendered verbatim on storefront pages. %>
-<%- seoSettings.analytics_head_html || '' %>
+<%# Its <script> tags get this page's nonce so the Content-Security-Policy lets them run. %>
+<%- String(seoSettings.analytics_head_html || '').replace(/<script\b/gi, `<script nonce="${cspNonce}"`) %>

@@ -7,8 +7,8 @@
   NODE_VERSION = "22"
 
 [functions]
-  # Templates are read from disk at runtime, so ship them with the function.
-  included_files = ["views/**"]
+  # Templates are read from disk at runtime; stylesheets and scripts are hashed for versioned URLs.
+  included_files = ["views/**", "public/css/**", "public/js/**"]
 
 # Stylesheets, scripts and images are referenced as /public/...; serve them as static files.
 [[redirects]]
@@ -31,6 +31,28 @@
   for = "/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json"
+
+# Stylesheets and scripts are linked with ?v=<content hash> (src/assets.js): a changed file gets a new
+# URL, so browsers may keep each version for a year. Listed under both paths Netlify may match.
+[[headers]]
+  for = "/public/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/public/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 # Hourly automations: appointment reminders, invoice reminders and the daily digest.
 [functions."scheduled"]

@@ -1,13 +1,13 @@
 <% if (print) { %><!doctype html><html lang="en"><head><meta charset="utf-8"><title><%= title %></title>
 <style>body{font:14px/1.6 Georgia,serif;max-width:720px;margin:40px auto;padding:0 24px;color:#111}h1{font-size:20px}.muted{color:#555;font-size:13px}.body{white-space:pre-wrap}@media print{.noprint{display:none}}</style></head><body>
-<p class="noprint"><button onclick="window.print()">Print</button></p>
+<p class="noprint"><button data-print>Print</button></p>
 <p class="muted"><%= store.name %><br><%= ymd(c.report ? c.report.date : new Date().toISOString()) %></p>
 <% if (c.referrer_name) { %><p><%= c.referrer_name %><%= c.referrer_org ? `<br>${c.referrer_org}` : '' %><% if (c.referrer_address) { %><br><%= c.referrer_address %><% } %></p><% } %>
 <h1>Re: <%= patient.name %><%= patient.profile.date_of_birth ? ` (born ${patient.profile.date_of_birth})` : '' %> — <%= c.title %></h1>
 <div class="body"><%= c.report ? c.report.body : '' %></div>
 <p><%= c.report ? c.report.signed_by : '' %></p>
 <p class="muted">Confidential health information. If you received this in error, please destroy it and tell us.</p>
-</body></html>
+<script src="<%= asset('/public/js/actions.js') %>" nonce="<%= cspNonce %>" defer></script></body></html>
 <% } else { %>
 <%- include('../partials/header') %>
 <% const base = `/admin/clinic/patients/${patient.id}/cases/${c.id}`; %>
