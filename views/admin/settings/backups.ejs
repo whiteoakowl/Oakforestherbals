@@ -1,0 +1,53 @@
+<%- include('_top') %>
+<% const mb = (n) => `${(Number(n || 0) / 1048576).toFixed(Number(n) < 10485760 ? 2 : 0)} MB`; %>
+<div class="card form-stack">
+  <h2>Daily backups</h2>
+  <p class="muted small">Every day after <%= startHour %>:00 UTC the site saves every table and uploaded file into a private storage area, reads it all back to check it, and keeps 30 daily copies plus the first of each month for a year. Once a month it practises a restore into scratch tables (your real tables are never touched).</p>
+  <% if (!reporting) { %><p class="banner banner-warning">Results are not being sent to your Command Center: <code>BCC_QUALITY_KEY_ID</code> and <code>BCC_QUALITY_SECRET</code> are not set.</p><% } %>
+  <dl class="detail-list">
+    <dt>Newest checked backup</dt><dd><%= latest ? formatDate(latest.checked_at, true) : 'None yet' %></dd>
+    <dt>Storage used</dt><dd><%= mb(used.total) %> of the 1 GB in Supabase's free plan (<%= used.backups %> backups: <%= mb(used.databaseBytes) %> database, <%= mb(used.uploadBytes) %> uploaded files, stored once)</dd>
+  </dl>
+  <div class="row-gap">
+    <% if (running) { %>
+      <form action="/admin/settings/backups/run" method="post" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="continue" value="1"><button class="btn btn-primary">Keep going (<%= running.kind === 'backup' ? 'backup' : 'practice restore' %> running)</button></form>
+    <% } else { %>
+      <form action="/admin/settings/backups/run" method="post" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="kind" value="backup"><button class="btn btn-primary">Start backup now</button></form>
+      <form action="/admin/settings/backups/run" method="post" class="inline"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="kind" value="restore_test"><button class="btn" <%= latest ? '' : 'disabled' %>>Practice restore now</button></form>
+    <% } %>
+    <% if (latest) { %><a class="btn" href="/admin/settings/backups/download">Download newest backup (<%= mb(latest.bundle_bytes) %>)</a><% } %>
+  </div>
+  <p class="muted small">The backups are kept in the same Supabase account as your database. If that account were lost, both would be lost: download a copy each month and keep it somewhere else.</p>
+</div>
+
+<div class="card">
+  <h2>History</h2>
+  <% if (!runs.length) { %><p class="muted">No backups yet.</p><% } else { %>
+  <table class="table">
+    <thead><tr><th>Started</th><th>What</th><th>Result</th><th class="num">Tables</th><th class="num">Rows</th><th class="num">Size</th><th>Command Center</th></tr></thead>
+    <tbody>
+    <% for (const r of runs) { const failures = (() => { try { return JSON.parse(r.failures); } catch (e) { return []; } })(); %>
+      <tr>
+        <td class="small"><%= formatDate(r.started_at, true) %><div class="muted small"><%= r.trigger === 'manual' ? 'started by hand' : 'scheduled' %></div></td>
+        <td><%= r.kind === 'backup' ? 'Backup' : 'Practice restore' %><% if (r.deleted_at) { %> <span class="badge badge-default">Removed (older than kept)</span><% } %></td>
+        <td><% if (r.status === 'checked') { %><span class="badge badge-success">Checked</span><% } else if (r.status === 'failed') { %><span class="badge badge-critical">Failed</span><% } else { %><span class="badge badge-info">Running</span><% } %>
+          <% if (r.error) { %><div class="small critical-text"><%= r.error %></div><% } %>
+          <% if (failures.length) { %><div class="muted small"><%= failures.slice(0, 5).join('; ') %></div><% } %></td>
+        <td class="num"><%= r.tables_passed %><% if (r.tables_failed) { %> / <span class="critical-text"><%= r.tables_failed %> failed</span><% } %></td>
+        <td class="num"><%= Number(r.row_count).toLocaleString() %></td>
+        <td class="num"><%= r.kind === 'backup' ? mb(Number(r.size_bytes) + Number(r.bundle_bytes)) : '' %></td>
+        <td class="small"><%= r.report_status || '' %></td>
+      </tr>
+    <% } %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+
+<div class="card">
+  <h2>Left out of backups on purpose</h2>
+  <p class="muted small">Accounts, orders and clinic records are all included (clinic records stay encrypted and need <code>CLINIC_ENCRYPTION_KEY</code> to read). These secrets are not:</p>
+  <ul class="small"><% for (const e of excluded) { %><li><%= e %></li><% } %></ul>
+  <p class="muted small">After a full restore, everyone would choose a new password with "Forgot password", and private links already emailed to people would stop working.</p>
+</div>
+<%- include('_bottom') %>

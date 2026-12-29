@@ -6,3 +6,4 @@ uploads/*
 data/.session-secret
 data/.clinic-key
 data/private-uploads/
+data/backups/

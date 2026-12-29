@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const { get, all, run, insert } = require('../../db');
 const settings = require('../../settings');
 const mailer = require('../../mailer');
-const { flash, requirePermission } = require('../../middleware');
+const { flash, requirePermission, requireOwner } = require('../../middleware');
 const audit = require('../../audit');
 const { toInt, parseMoney, asBool } = require('../../utils');
 const { COUNTRIES } = require('../../countries');
@@ -24,6 +24,7 @@ const SECTIONS = [
   ['policies', 'Policies', 'Refund, privacy, terms and shipping policies', 'settings.manage'],
   ['preferences', 'Preferences', 'SEO, tracking code and store password', 'settings.manage'],
   ['security', 'Security', 'Two-step sign-in and the encryption key', 'settings.manage'],
+  ['backups', 'Backups', 'Daily backups, practice restores and downloading a copy (owner only)', 'owner'],
   ['system', 'System status', 'Which hosting settings are filled in, and which database this site uses', 'settings.manage'],
   ['staff', 'Users', 'Staff accounts and their roles', 'staff.manage'],
   ['roles', 'Roles and permissions', 'What each role can see and do', 'staff.manage'],
@@ -33,7 +34,7 @@ const SECTIONS = [
 
 // Only the sections this staff member may open are listed.
 function sectionsFor(res) {
-  return SECTIONS.filter(([, , , perm]) => res.locals.can(perm));
+  return SECTIONS.filter(([, , , perm]) => (perm === 'owner' ? res.locals.staff && res.locals.staff.role === 'owner' : res.locals.can(perm)));
 }
 
 router.use(async (req, res, next) => {
@@ -88,6 +89,50 @@ function simpleSection(section, group, exclude = []) {
     res.redirect(`/admin/settings/${section}`);
   });
 }
+
+/* ---------- Backups (owner only) ---------- */
+// Web requests stop after about 10 seconds on Netlify, so the buttons work for 7 seconds at a time;
+// the scheduled job (every 10 minutes) carries on from there.
+const BUTTON_BUDGET_MS = 7000;
+router.get('/backups', requireOwner, async (req, res) => {
+  const backups = require('../../backups');
+  const runs = await all(`SELECT id, kind, status, trigger, started_at, finished_at, checked_at, table_count, row_count, file_count, upload_count,
+    size_bytes, bundle_bytes, tables_passed, tables_failed, error, failures, report_status, deleted_at, source_backup_id
+    FROM backups ORDER BY started_at DESC LIMIT 60`);
+  res.render('admin/settings/backups', {
+    title: 'Backups', runs, latest: await backups.latestChecked(), used: await backups.storageUsed(), excluded: backups.exclusions(),
+    running: runs.find((r) => r.status === 'running'), startHour: backups.START_HOUR_UTC,
+    reporting: Boolean(process.env.BCC_QUALITY_KEY_ID && process.env.BCC_QUALITY_SECRET),
+  });
+});
+
+router.post('/backups/run', requireOwner, async (req, res) => {
+  const backups = require('../../backups');
+  const kind = req.body.kind === 'restore_test' ? 'restore_test' : 'backup';
+  const out = req.body.continue ? await backups.continueNow(BUTTON_BUDGET_MS) : await backups.startNow(kind, BUTTON_BUDGET_MS);
+  await audit.record(req, kind === 'restore_test' ? 'backup.restore_test_started' : 'backup.started', { entityType: 'backup', entityId: out.id || null });
+  const messages = {
+    'already running': 'A backup or practice restore is already running. Use "Keep going" or wait for the next scheduled step.',
+    'nothing running': 'Nothing is running right now.',
+    continuing: 'Working on it. Click "Keep going" to continue now, or leave it: it carries on every 10 minutes by itself.',
+    busy: 'Another step is running right now. Try again in a minute.',
+    checked: 'Finished and checked.',
+    failed: 'It failed. The reason is shown in the list below.',
+  };
+  flash(req, out.result === 'failed' ? 'error' : 'success', messages[out.result] || 'Done.');
+  res.redirect('/admin/settings/backups');
+});
+
+router.get('/backups/download', requireOwner, async (req, res) => {
+  const backups = require('../../backups');
+  const latest = await backups.latestChecked();
+  if (!latest) { flash(req, 'error', 'There is no checked backup to download yet.'); return res.redirect('/admin/settings/backups'); }
+  await audit.record(req, 'backup.downloaded', { entityType: 'backup', entityId: latest.id });
+  const store = require('../../backup-store').backupStore();
+  const url = await store.signedUrl(latest.bundle_key, 60); // a one-minute link to the private file
+  if (url) return res.redirect(url);
+  res.download(store.localPath(latest.bundle_key), latest.bundle_key.split('/').pop());
+});
 
 router.get('/system', async (req, res) => {
   res.render('admin/settings/system', { title: 'System status', st: await require('../../system-status').status() });

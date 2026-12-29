@@ -14,10 +14,36 @@ migrations that really ran are listed. If you ever start using the Supabase CLI 
 these versions in mind: the store, not the CLI, owns them.
 
 ## Backups
-The database is the only copy of orders, customers and clinic records. Supabase's free plan keeps no
-backups; the Pro plan takes a daily backup and keeps it for 7 days (Supabase → Database → Backups).
-Clinic fields and documents are encrypted with `CLINIC_ENCRYPTION_KEY`, so a backup is only usable
-together with that key: keep the key in a password manager.
+The site backs itself up (`src/backups.js`, run by `netlify/functions/backup.js` every 10 minutes in
+short steps, because Netlify stops a scheduled function after ~30 seconds):
+
+- **Daily, after 08:00 UTC** (`BACKUP_HOUR_UTC`): every table in `public` (listed from the database, so
+  new tables are included), 1,000 rows per gzip file, into the PRIVATE Supabase Storage bucket
+  `backups` (created private; if someone makes it public, backups refuse to run and report a failure).
+  Uploaded files from `store-media` and `clinic-private` are copied once each as `files/<sha256>`.
+- **Checked before it counts:** every file is read back and its SHA-256 and row count compared. Only
+  then is the run marked `checked`; any difference marks it `failed`. Runs still going after 6 hours
+  are marked failed ("stopped early").
+- **Left out on purpose:** sessions, login attempts, password-reset and recovery-code tables, password
+  hashes, staff two-step secrets, private link tokens (order, invoice, download, cart, calendar) and
+  the Stripe/email secrets saved in Settings. The list is shown on Settings → Backups.
+- **Kept:** one a day for 30 days, the first of each month for 12 months, failed runs for 3 days, and
+  always the newest checked one. Older files are deleted; the history row stays (`deleted_at`).
+- **Practice restore, monthly:** the newest checked backup is loaded into scratch tables in the
+  `backup_check` schema, every row compared (order-independent fingerprint), then the schema dropped.
+  Real tables are never written to.
+- **Results** go to the `backups` table (RLS on, no policies) and, signed, to the Command Center
+  (`src/quality-report.js`, needs `BCC_QUALITY_KEY_ID` and `BCC_QUALITY_SECRET`; a failed send is
+  retried 3 times and never fails the backup).
+- **Owner only:** Settings → Backups shows the history, storage used, the exclusions, and buttons to
+  start a backup or practice restore and to download the newest checked backup (a one-minute link).
+
+The backups live in the same Supabase account as the database: download a copy monthly and keep it
+elsewhere. Clinic fields and documents are encrypted with `CLINIC_ENCRYPTION_KEY`, so a backup is
+only usable together with that key: keep the key in a password manager.
+
+## 0024_backups
+The `backups` table described above.
 
 ## Always on: Row Level Security lockdown
 On every boot, any table in the `public` schema without RLS gets `ENABLE ROW LEVEL SECURITY`. No

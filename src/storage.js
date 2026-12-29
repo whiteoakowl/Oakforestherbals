@@ -186,3 +186,4 @@ const digitalUpload = multer({
 });
 
 Object.assign(module.exports, { privateUpload, savePrivate, readPrivate, removePrivate, signedPrivateUrl, digitalUpload, DIGITAL_TYPES, PRIVATE_TYPES });
+Object.assign(module.exports, { SUPABASE_URL, SUPABASE_KEY, BUCKET, PRIVATE_BUCKET, PRIVATE_DIR });

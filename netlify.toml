@@ -57,3 +57,7 @@
 # Hourly automations: appointment reminders, invoice reminders and the daily digest.
 [functions."scheduled"]
   schedule = "@hourly"
+
+# Daily self-checking backup and monthly practice restore, done in short steps (see src/backups.js).
+[functions."backup"]
+  schedule = "*/10 * * * *"

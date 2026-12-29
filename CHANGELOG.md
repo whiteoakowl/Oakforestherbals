@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Daily self-checking backups
+- Every day the site saves every table and uploaded file into a private storage bucket, reads it all
+  back to check it, and keeps 30 daily plus 12 monthly copies.
+- A practice restore runs once a month in scratch tables and compares every row.
+- Results are sent, signed, to the Command Center; failures are reported too.
+- Owners get Settings → Backups: history, storage used, what is left out, "Start backup now",
+  "Practice restore now" and "Download newest backup".
+
 ## Unreleased — Site health and spam protection
 
 ### Added
